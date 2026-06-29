@@ -1,0 +1,5 @@
+langgraph==1.2.6
+pdfplumber==0.11.10
+groq==1.5.0
+python-dotenv==1.1.1
+python-dateutil==2.9.0
