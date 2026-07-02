@@ -1,0 +1,20 @@
+name: Internal_Checker
+version: "1.0"
+description: >
+  Deterministic validation gate. Zero LLM calls.
+  Checks parsed docs for completeness, date validity,
+  cross-doc consistency, and LC compliance.
+llm_calls: 0
+reads_from_state:
+  - parsed_docs
+  - schema
+writes_to_state:
+  - issues
+  - lc_ok
+  - lc_terms
+  - ambiguous_pairs
+  - blocked
+schema_path: configs/lc/schema.json
+dependencies:
+  - langgraph
+  - rapidfuzz

@@ -36,6 +36,14 @@ def create_tables():
         cur.execute("ALTER TABLE lc_runs ADD COLUMN report_json TEXT")
     except sqlite3.OperationalError:
         pass
+    try:
+        cur.execute("ALTER TABLE lc_runs ADD COLUMN issues_json TEXT")
+    except sqlite3.OperationalError:
+        pass
+    try:
+        cur.execute("ALTER TABLE lc_runs ADD COLUMN ambiguous_json TEXT")
+    except sqlite3.OperationalError:
+        pass
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS raw_documents (
@@ -117,6 +125,25 @@ def update_run_decision_and_report(run_id, decision, report_dict):
         "UPDATE lc_runs SET status = ?, hitl_decision = ?, report_json = ? WHERE run_id = ?",
         (status, decision, report_json, run_id)
     )
+    conn.commit()
+    conn.close()
+
+
+def update_run_issues_and_ambiguous(run_id, issues, ambiguous=None):
+    conn = get_conn()
+    cur = conn.cursor()
+    issues_json = json.dumps(issues) if issues is not None else None
+    if ambiguous is not None:
+        ambiguous_json = json.dumps(ambiguous)
+        cur.execute(
+            "UPDATE lc_runs SET issues_json = ?, ambiguous_json = ? WHERE run_id = ?",
+            (issues_json, ambiguous_json, run_id)
+        )
+    else:
+        cur.execute(
+            "UPDATE lc_runs SET issues_json = ? WHERE run_id = ?",
+            (issues_json, run_id)
+        )
     conn.commit()
     conn.close()
 

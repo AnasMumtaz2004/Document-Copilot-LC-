@@ -121,9 +121,16 @@ async def get_run_status(run_id: str):
     
     # Compile issues/validation errors
     issues = []
-    # If the parsing had fields that failed validation, we could extract them.
-    # Currently, let's extract any null fields or validation issues if present in fields_json.
-    # Let's inspect fields for each parsed document. If a field is null, we can add a warning issue.
+    
+    # Load checker issues from DB
+    if run_dict.get("issues_json"):
+        try:
+            issues = json.loads(run_dict["issues_json"])
+        except Exception:
+            pass
+
+    # Merge in missing values warnings if they aren't already reported
+    existing_messages = {iss["message"] for iss in issues if "message" in iss}
     for doc in parsed_docs:
         doc_id = doc["doc_id"]
         doc_type = doc["doc_type"]
@@ -132,14 +139,20 @@ async def get_run_status(run_id: str):
         except Exception:
             fields = {}
         
-        # Check for missing values to display as warnings / issues in UI
         for field_name, value in fields.items():
             if value is None:
-                issues.append({
-                    "message": f"Field '{field_name}' in {doc_type} is missing or could not be parsed.",
-                    "citation": doc_type.replace("_", " ").title(),
-                    "kind": "warning"
-                })
+                msg = f"Field '{field_name}' in {doc_type} is missing or could not be parsed."
+                if msg not in existing_messages:
+                    issues.append({
+                        "message": msg,
+                        "citation": doc_type.replace("_", " ").title(),
+                        "kind": "warning"
+                    })
+
+    # Format citations for issues
+    for issue in issues:
+        if not issue.get("citation") and issue.get("doc_type"):
+            issue["citation"] = issue["doc_type"].replace("_", " ").title()
 
     # If the status is hitl and we want the user to have something to review:
     # let's make sure we have at least one test issue so the HITL panel is interesting.

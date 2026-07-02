@@ -1,34 +1,34 @@
 {
   "fields": [
-    { "field": "lc_number", "type": "string", "required": true, "appears_in": ["letter_of_credit"] },
-    { "field": "issue_date", "type": "date", "required": true, "appears_in": ["letter_of_credit"] },
-    { "field": "expiry_date", "type": "date", "required": true, "appears_in": ["letter_of_credit"] },
-    { "field": "latest_shipment_date", "type": "date", "required": false, "appears_in": ["letter_of_credit"] },
-    { "field": "applicant", "type": "string", "required": true, "appears_in": ["letter_of_credit"] },
-    { "field": "beneficiary", "type": "string", "required": true, "appears_in": ["letter_of_credit"] },
-    { "field": "issuing_bank", "type": "string", "required": false, "appears_in": ["letter_of_credit"] },
-    { "field": "currency", "type": "string", "required": true, "appears_in": ["letter_of_credit", "commercial_invoice", "insurance_certificate", "bill_of_exchange"] },
-    { "field": "amount", "type": "number", "required": true, "appears_in": ["letter_of_credit"] },
-    { "field": "partial_shipments_allowed", "type": "string", "required": false, "appears_in": ["letter_of_credit"] },
+    { "field": "lc_number", "type": "string", "required": true, "appears_in": ["lc_terms"] },
+    { "field": "issue_date", "type": "date", "required": true, "appears_in": ["lc_terms"] },
+    { "field": "expiry_date", "type": "date", "required": true, "appears_in": ["lc_terms"] },
+    { "field": "latest_shipment_date", "type": "date", "required": false, "appears_in": ["lc_terms"] },
+    { "field": "applicant", "type": "string", "required": true, "appears_in": ["lc_terms"] },
+    { "field": "beneficiary", "type": "string", "required": true, "appears_in": ["lc_terms"] },
+    { "field": "issuing_bank", "type": "string", "required": false, "appears_in": ["lc_terms"] },
+    { "field": "currency", "type": "string", "required": true, "appears_in": ["lc_terms", "invoice", "insurance_certificate", "bill_of_exchange"] },
+    { "field": "amount", "type": "number", "required": true, "appears_in": ["lc_terms"] },
+    { "field": "partial_shipments_allowed", "type": "string", "required": false, "appears_in": ["lc_terms"] },
 
-    { "field": "invoice_number", "type": "string", "required": true, "appears_in": ["commercial_invoice", "packing_list", "certificate_of_origin"] },
-    { "field": "invoice_date", "type": "date", "required": true, "appears_in": ["commercial_invoice"] },
-    { "field": "seller", "type": "string", "required": true, "appears_in": ["commercial_invoice"] },
-    { "field": "buyer", "type": "string", "required": true, "appears_in": ["commercial_invoice"] },
-    { "field": "invoice_amount", "type": "number", "required": true, "appears_in": ["commercial_invoice"] },
-    { "field": "terms_of_delivery", "type": "string", "required": false, "appears_in": ["commercial_invoice"] },
+    { "field": "invoice_number", "type": "string", "required": true, "appears_in": ["invoice", "packing_list", "certificate_of_origin"] },
+    { "field": "invoice_date", "type": "date", "required": true, "appears_in": ["invoice"] },
+    { "field": "seller", "type": "string", "required": true, "appears_in": ["invoice"] },
+    { "field": "buyer", "type": "string", "required": true, "appears_in": ["invoice"] },
+    { "field": "invoice_amount", "type": "number", "required": true, "appears_in": ["invoice"] },
+    { "field": "terms_of_delivery", "type": "string", "required": false, "appears_in": ["invoice"] },
 
-    { "field": "description_of_goods", "type": "string", "required": true, "appears_in": ["commercial_invoice", "bill_of_lading", "packing_list", "certificate_of_origin", "insurance_certificate", "inspection_certificate"] },
-    { "field": "quantity", "type": "number", "required": false, "appears_in": ["commercial_invoice", "packing_list", "inspection_certificate"] },
-    { "field": "unit_price", "type": "number", "required": false, "appears_in": ["commercial_invoice"] },
+    { "field": "description_of_goods", "type": "string", "required": true, "appears_in": ["invoice", "bill_of_lading", "packing_list", "certificate_of_origin", "insurance_certificate", "inspection_certificate"] },
+    { "field": "quantity", "type": "number", "required": false, "appears_in": ["invoice", "packing_list", "inspection_certificate"] },
+    { "field": "unit_price", "type": "number", "required": false, "appears_in": ["invoice"] },
 
     { "field": "bl_number", "type": "string", "required": true, "appears_in": ["bill_of_lading"] },
     { "field": "shipper", "type": "string", "required": true, "appears_in": ["bill_of_lading"] },
     { "field": "consignee", "type": "string", "required": true, "appears_in": ["bill_of_lading", "certificate_of_origin"] },
     { "field": "notify_party", "type": "string", "required": false, "appears_in": ["bill_of_lading"] },
     { "field": "vessel_name", "type": "string", "required": false, "appears_in": ["bill_of_lading"] },
-    { "field": "port_of_loading", "type": "string", "required": true, "appears_in": ["letter_of_credit", "bill_of_lading"] },
-    { "field": "port_of_discharge", "type": "string", "required": true, "appears_in": ["letter_of_credit", "bill_of_lading"] },
+    { "field": "port_of_loading", "type": "string", "required": true, "appears_in": ["lc_terms", "bill_of_lading"] },
+    { "field": "port_of_discharge", "type": "string", "required": true, "appears_in": ["lc_terms", "bill_of_lading"] },
     { "field": "shipment_date", "type": "date", "required": true, "appears_in": ["bill_of_lading"] },
     { "field": "gross_weight", "type": "number", "required": false, "appears_in": ["bill_of_lading", "packing_list"] },
     { "field": "container_numbers", "type": "string", "required": false, "appears_in": ["bill_of_lading"] },
@@ -56,5 +56,35 @@
     { "field": "inspection_date", "type": "date", "required": false, "appears_in": ["inspection_certificate"] },
     { "field": "inspector", "type": "string", "required": false, "appears_in": ["inspection_certificate"] },
     { "field": "result", "type": "string", "required": false, "appears_in": ["inspection_certificate"] }
+  ],
+  "gate_requirements": [
+    "lc_number",
+    "expiry_date",
+    "beneficiary",
+    "amount"
+  ],
+  "date_rules": [
+    {
+      "before": "latest_shipment_date",
+      "before_doc": "lc_terms",
+      "after": "expiry_date",
+      "after_doc": "lc_terms",
+      "article": "UCP 600 Article 43"
+    },
+    {
+      "before": "shipment_date",
+      "before_doc": "bill_of_lading",
+      "after": "latest_shipment_date",
+      "after_doc": "lc_terms",
+      "article": "UCP 600 Article 43"
+    },
+    {
+      "doc_type": "invoice",
+      "field": "invoice_date",
+      "of_doc": "bill_of_lading",
+      "of": "shipment_date",
+      "within_days": 21,
+      "article": "UCP 600 Article 14c"
+    }
   ]
 }

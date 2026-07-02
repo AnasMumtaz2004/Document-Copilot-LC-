@@ -13,6 +13,8 @@ from Prompts.extract_fields_prompts import build_extraction_prompt
 # ── text extraction ──────────────────────────────────────────────────────────
 
 def get_raw_text(doc):
+    """Extract text from a document using a 3-layer fallback chain.
+    Returns (text, ocr_used). ocr_used is True only if OCR was needed."""
     raw_text = doc["raw_text"]
     if raw_text:
         return raw_text, False
@@ -35,6 +37,7 @@ def get_raw_text(doc):
 
 
 def _try_pdfplumber(file_path):
+    """Layer 1: extract text using pdfplumber. Returns None on failure."""
     try:
         text = ""
         with pdfplumber.open(file_path) as pdf:
@@ -48,6 +51,7 @@ def _try_pdfplumber(file_path):
 
 
 def _try_pymupdf(file_path):
+    """Layer 2: extract text using pymupdf (fitz). Returns None on failure."""
     try:
         doc = fitz.open(file_path)
         pages = []
@@ -62,6 +66,7 @@ def _try_pymupdf(file_path):
 
 
 def _try_ocr(file_path):
+    """Layer 3: OCR fallback using pytesseract at 300 DPI. Returns None on failure."""
     try:
         images = convert_from_path(file_path, dpi=300)
         results = []
@@ -77,6 +82,8 @@ def _try_ocr(file_path):
 # ── llm extraction ───────────────────────────────────────────────────────────
 
 def call_llm_extract(raw_text, target_fields, ocr_used, model, api_key):
+    """Make one Groq LLM call to extract target fields from the document text.
+    Returns a dict of {field_name: raw_value}. Returns {} if JSON parsing fails."""
     prompt = build_extraction_prompt(raw_text, target_fields, ocr_used)
 
     client = Groq(api_key=api_key)
@@ -96,6 +103,8 @@ def call_llm_extract(raw_text, target_fields, ocr_used, model, api_key):
 # ── normalization ────────────────────────────────────────────────────────────
 
 def normalize_value(value, field_type):
+    """Clean one raw value based on its schema type.
+    Numbers → float, dates → ISO YYYY-MM-DD, strings → trimmed. Returns None if unparseable."""
     if value is None or value == "":
         return None
 

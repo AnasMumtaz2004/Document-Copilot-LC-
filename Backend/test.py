@@ -13,6 +13,10 @@ def doc_type_from_filename(filename):
     """
     name = os.path.splitext(filename)[0]          # strip .pdf
     name = re.sub(r"^document_\d+_", "", name)    # strip 'document_N_' prefix
+    if name == "letter_of_credit":
+        return "lc_terms"
+    if name == "commercial_invoice":
+        return "invoice"
     return name
 
 
@@ -39,7 +43,7 @@ def seed_from_test_data():
             "INSERT INTO raw_documents (run_id, doc_id, doc_type, file_path, raw_text) VALUES (?, ?, ?, ?, ?)",
             (run_id, doc_id, doc_type, file_path, "")
         )
-        print(f"  Registered: {doc_id} ({doc_type}) → {filename}")
+        print(f"  Registered: {doc_id} ({doc_type}) -> {filename}")
 
     conn.commit()
     conn.close()

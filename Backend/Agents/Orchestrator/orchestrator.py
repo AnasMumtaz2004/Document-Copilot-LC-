@@ -54,8 +54,47 @@ def parse_documents(state):
         db.insert_parsed_document(run_id, doc_id, doc_type, fields)
 
     state["parsed_results"] = results
-    db.update_run_status(run_id, "hitl")
+    return state
 
+
+import json
+
+def run_checker(state):
+    run_id = state["run_id"]
+    
+    # Update status to checker at start of checker run
+    db.update_run_status(run_id, "checker")
+
+    # Get parsed documents from DB to build the parsed_docs dictionary
+    parsed_rows = db.get_parsed_documents(run_id)
+    parsed_docs = {}
+    for row in parsed_rows:
+        doc_type = row["doc_type"]
+        try:
+            fields = json.loads(row["fields_json"])
+        except Exception:
+            fields = {}
+        parsed_docs[doc_type] = fields
+        
+    # Load lc_terms (which is parsed_docs.get("lc_terms", {}))
+    lc_terms = parsed_docs.get("lc_terms", {})
+    
+    # Invoke the checker subgraph
+    from Agents.Internal_Checker.graph import build_internal_checker_subgraph
+    checker_subgraph = build_internal_checker_subgraph()
+    
+    checker_state = {
+        "run_id": run_id,
+        "parsed_docs": parsed_docs,
+        "lc_terms": lc_terms,
+        "schema": lc_schema,
+        "issues": [],
+        "lc_ok": True,
+        "ambiguous_pairs": [],
+        "blocked": False
+    }
+    
+    checker_subgraph.invoke(checker_state)
     return state
 
 
@@ -65,10 +104,12 @@ def parse_documents(state):
 graph = StateGraph(GraphState)
 graph.add_node("load_run", load_run)
 graph.add_node("parse_documents", parse_documents)
+graph.add_node("run_checker", run_checker)
 
 graph.add_edge(START, "load_run")
 graph.add_edge("load_run", "parse_documents")
-graph.add_edge("parse_documents", END)
+graph.add_edge("parse_documents", "run_checker")
+graph.add_edge("run_checker", END)
 
 app = graph.compile()
 
