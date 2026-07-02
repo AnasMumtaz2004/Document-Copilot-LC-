@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate } from "react-router-dom";
 import { FileText, Files, ListChecks, GitCompare, FileCheck, X } from "lucide-react";
 import FileDrop from "../components/FileDrop";
 
@@ -55,7 +55,7 @@ function UploadPage() {
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
 
-      <div className="lg:w-5/12 bg-blue-600 px-7 py-8 flex flex-col">
+      <div className="lg:w-[30%] bg-blue-600 px-7 py-8 flex flex-col">
         <div className="flex items-center gap-2.5 mb-10">
           <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center text-blue-600 text-sm font-medium">
             DC

@@ -1,0 +1,21 @@
+name: doc_parser
+version: "0.1"
+description: "Extracts and normalizes fields from one document using Groq LLM"
+schema_path: configs/lc/schema.json
+model: llama-3.3-70b-versatile
+
+reads_from_state:
+  - doc
+  - schema
+
+writes_to_state:
+  - fields
+  - parse_failed
+  - ocr_used
+
+llm_calls_per_doc: 1
+max_retries: 1
+text_extraction_layers:
+  - pdfplumber
+  - pymupdf
+  - ocr_tesseract

@@ -1,0 +1,60 @@
+{
+  "fields": [
+    { "field": "lc_number", "type": "string", "required": true, "appears_in": ["letter_of_credit"] },
+    { "field": "issue_date", "type": "date", "required": true, "appears_in": ["letter_of_credit"] },
+    { "field": "expiry_date", "type": "date", "required": true, "appears_in": ["letter_of_credit"] },
+    { "field": "latest_shipment_date", "type": "date", "required": false, "appears_in": ["letter_of_credit"] },
+    { "field": "applicant", "type": "string", "required": true, "appears_in": ["letter_of_credit"] },
+    { "field": "beneficiary", "type": "string", "required": true, "appears_in": ["letter_of_credit"] },
+    { "field": "issuing_bank", "type": "string", "required": false, "appears_in": ["letter_of_credit"] },
+    { "field": "currency", "type": "string", "required": true, "appears_in": ["letter_of_credit", "commercial_invoice", "insurance_certificate", "bill_of_exchange"] },
+    { "field": "amount", "type": "number", "required": true, "appears_in": ["letter_of_credit"] },
+    { "field": "partial_shipments_allowed", "type": "string", "required": false, "appears_in": ["letter_of_credit"] },
+
+    { "field": "invoice_number", "type": "string", "required": true, "appears_in": ["commercial_invoice", "packing_list", "certificate_of_origin"] },
+    { "field": "invoice_date", "type": "date", "required": true, "appears_in": ["commercial_invoice"] },
+    { "field": "seller", "type": "string", "required": true, "appears_in": ["commercial_invoice"] },
+    { "field": "buyer", "type": "string", "required": true, "appears_in": ["commercial_invoice"] },
+    { "field": "invoice_amount", "type": "number", "required": true, "appears_in": ["commercial_invoice"] },
+    { "field": "terms_of_delivery", "type": "string", "required": false, "appears_in": ["commercial_invoice"] },
+
+    { "field": "description_of_goods", "type": "string", "required": true, "appears_in": ["commercial_invoice", "bill_of_lading", "packing_list", "certificate_of_origin", "insurance_certificate", "inspection_certificate"] },
+    { "field": "quantity", "type": "number", "required": false, "appears_in": ["commercial_invoice", "packing_list", "inspection_certificate"] },
+    { "field": "unit_price", "type": "number", "required": false, "appears_in": ["commercial_invoice"] },
+
+    { "field": "bl_number", "type": "string", "required": true, "appears_in": ["bill_of_lading"] },
+    { "field": "shipper", "type": "string", "required": true, "appears_in": ["bill_of_lading"] },
+    { "field": "consignee", "type": "string", "required": true, "appears_in": ["bill_of_lading", "certificate_of_origin"] },
+    { "field": "notify_party", "type": "string", "required": false, "appears_in": ["bill_of_lading"] },
+    { "field": "vessel_name", "type": "string", "required": false, "appears_in": ["bill_of_lading"] },
+    { "field": "port_of_loading", "type": "string", "required": true, "appears_in": ["letter_of_credit", "bill_of_lading"] },
+    { "field": "port_of_discharge", "type": "string", "required": true, "appears_in": ["letter_of_credit", "bill_of_lading"] },
+    { "field": "shipment_date", "type": "date", "required": true, "appears_in": ["bill_of_lading"] },
+    { "field": "gross_weight", "type": "number", "required": false, "appears_in": ["bill_of_lading", "packing_list"] },
+    { "field": "container_numbers", "type": "string", "required": false, "appears_in": ["bill_of_lading"] },
+
+    { "field": "packing_list_number", "type": "string", "required": true, "appears_in": ["packing_list"] },
+    { "field": "net_weight", "type": "number", "required": false, "appears_in": ["packing_list"] },
+    { "field": "number_of_packages", "type": "number", "required": false, "appears_in": ["packing_list"] },
+
+    { "field": "certificate_number", "type": "string", "required": true, "appears_in": ["certificate_of_origin", "insurance_certificate", "inspection_certificate"] },
+    { "field": "exporter", "type": "string", "required": true, "appears_in": ["certificate_of_origin"] },
+    { "field": "country_of_origin", "type": "string", "required": true, "appears_in": ["certificate_of_origin"] },
+
+    { "field": "insured_amount", "type": "number", "required": true, "appears_in": ["insurance_certificate"] },
+    { "field": "insured_party", "type": "string", "required": false, "appears_in": ["insurance_certificate"] },
+    { "field": "policy_date", "type": "date", "required": false, "appears_in": ["insurance_certificate"] },
+    { "field": "coverage_type", "type": "string", "required": false, "appears_in": ["insurance_certificate"] },
+
+    { "field": "bill_number", "type": "string", "required": true, "appears_in": ["bill_of_exchange"] },
+    { "field": "drawer", "type": "string", "required": true, "appears_in": ["bill_of_exchange"] },
+    { "field": "drawee", "type": "string", "required": true, "appears_in": ["bill_of_exchange"] },
+    { "field": "tenor", "type": "string", "required": false, "appears_in": ["bill_of_exchange"] },
+    { "field": "date_of_issue", "type": "date", "required": false, "appears_in": ["bill_of_exchange"] },
+    { "field": "maturity_date", "type": "date", "required": false, "appears_in": ["bill_of_exchange"] },
+
+    { "field": "inspection_date", "type": "date", "required": false, "appears_in": ["inspection_certificate"] },
+    { "field": "inspector", "type": "string", "required": false, "appears_in": ["inspection_certificate"] },
+    { "field": "result", "type": "string", "required": false, "appears_in": ["inspection_certificate"] }
+  ]
+}

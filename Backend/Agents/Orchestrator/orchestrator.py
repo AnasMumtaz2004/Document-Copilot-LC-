@@ -3,13 +3,18 @@ from typing import TypedDict, List, Dict, Any
 from langgraph.graph import StateGraph, START, END
 
 import db
-from Agents.Doc_Parser import Doc_Parser
+from Agents.Doc_Parser import config
+from Agents.Doc_Parser.graph import build_doc_parser_subgraph
 
 
 class GraphState(TypedDict):
     run_id: str
     docs: List[Any]
     parsed_results: Dict[str, Dict[str, Any]]
+
+
+doc_parser_graph = build_doc_parser_subgraph()
+lc_schema = config.get_schema()
 
 
 def load_run(state):
@@ -28,14 +33,28 @@ def parse_documents(state):
         doc_id = doc["doc_id"]
         doc_type = doc["doc_type"]
 
-        # Dynamic extraction — no schema needed
-        fields = Doc_Parser.parse_document(doc)
+        parse_state = {
+            "doc": dict(doc),
+            "schema": lc_schema,
+            "raw_text": "",
+            "ocr_used": False,
+            "target_fields": [],
+            "raw_values": {},
+            "validation_errors": [],
+            "fields": {},
+            "retry_count": 0,
+            "valid": False,
+            "parse_failed": False
+        }
+
+        final_state = doc_parser_graph.invoke(parse_state)
+        fields = final_state.get("fields", {})
         results[doc_id] = fields
 
         db.insert_parsed_document(run_id, doc_id, doc_type, fields)
 
     state["parsed_results"] = results
-    db.update_run_status(run_id, "agent1_done")
+    db.update_run_status(run_id, "hitl")
 
     return state
 
