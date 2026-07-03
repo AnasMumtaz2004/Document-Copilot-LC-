@@ -9,6 +9,12 @@ import re
 import db
 from Agents.Orchestrator import orchestrator
 
+try:
+    from rag.retriever import query as rag_query
+except ImportError:
+    rag_query = None
+
+
 router = APIRouter()
 
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "uploads")
@@ -143,16 +149,48 @@ async def get_run_status(run_id: str):
             if value is None:
                 msg = f"Field '{field_name}' in {doc_type} is missing or could not be parsed."
                 if msg not in existing_messages:
+                    citation = doc_type.replace("_", " ").title()
+                    if rag_query:
+                        corpus = None
+                        if doc_type in ["invoice", "bill_of_lading", "insurance_certificate"]:
+                            corpus = "ucp"
+                        elif doc_type in ["packing_list", "certificate_of_origin", "inspection_certificate"]:
+                            corpus = "isbp"
+                        
+                        query_text = f"{doc_type} {field_name} missing_field"
+                        try:
+                            results = rag_query(query_text, k=1, corpus=corpus)
+                            if results and len(results) > 0:
+                                citation = results[0].get("ref")
+                        except Exception:
+                            pass
+                    
                     issues.append({
                         "message": msg,
-                        "citation": doc_type.replace("_", " ").title(),
+                        "citation": citation,
                         "kind": "warning"
                     })
 
-    # Format citations for issues
+    # Format citations for issues (fallback for any other missing doc_type citation)
     for issue in issues:
         if not issue.get("citation") and issue.get("doc_type"):
-            issue["citation"] = issue["doc_type"].replace("_", " ").title()
+            citation = issue["doc_type"].replace("_", " ").title()
+            if rag_query:
+                corpus = None
+                if issue["doc_type"] in ["invoice", "bill_of_lading", "insurance_certificate"]:
+                    corpus = "ucp"
+                elif issue["doc_type"] in ["packing_list", "certificate_of_origin", "inspection_certificate"]:
+                    corpus = "isbp"
+                
+                query_text = f"{issue['doc_type']} {issue.get('field', '')} {issue.get('kind', '')}"
+                try:
+                    results = rag_query(query_text, k=1, corpus=corpus)
+                    if results and len(results) > 0:
+                        citation = results[0].get("ref")
+                except Exception:
+                    pass
+            issue["citation"] = citation
+
 
     # If the status is hitl and we want the user to have something to review:
     # let's make sure we have at least one test issue so the HITL panel is interesting.

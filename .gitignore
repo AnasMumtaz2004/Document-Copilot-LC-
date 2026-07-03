@@ -1,26 +1,106 @@
+# ==========================
+# Python
+# ==========================
 __pycache__/
 *.py[cod]
 *.pyo
 *.pyd
 .Python
-*.egg-info/
-dist/
-build/
 *.so
+*.egg-info/
+build/
+dist/
+
+# Virtual Environments
 .venv/
 venv/
 env/
-.env/
+
+# ==========================
+# Environment Variables
+# ==========================
 .env
 .env.*
 !.env.example
+
+# ==========================
+# Databases
+# ==========================
 *.db
 *.sqlite
 *.sqlite3
-uv.lock
-Backend/test_data/
+
+# ==========================
+# ChromaDB / Vector Stores
+# ==========================
+chroma/
+chromadb/
+chroma_db/
+vectorstore/
+vector_store/
+vectorstores/
+vector_db/
+vectordb/
+persist/
+storage/
+index/
+indexes/
+faiss_index/
+faiss/
+lancedb/
+milvus_data/
+qdrant_storage/
+weaviate_data/
+
+# ==========================
+# Uploads / Test Data
+# ==========================
 uploads/
+Backend/test_data/
+
+# ==========================
+# Logs
+# ==========================
+logs/
+*.log
+
+# ==========================
+# Cache Files
+# ==========================
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ==========================
+# Jupyter
+# ==========================
+.ipynb_checkpoints/
+
+# ==========================
+# Package Managers
+# ==========================
+uv.lock
+
+# ==========================
+# IDEs
+# ==========================
 .vscode/
 .idea/
-*.DS_Store
+
+# ==========================
+# Operating System Files
+# ==========================
+.DS_Store
 Thumbs.db
+desktop.ini
+
+# ==========================
+# Miscellaneous
+# ==========================
+*.tmp
+*.temp
+*.bak
+*.swp

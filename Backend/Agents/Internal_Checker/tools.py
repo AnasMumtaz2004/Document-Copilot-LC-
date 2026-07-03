@@ -420,21 +420,29 @@ def attach_citations(issues, query_fn=None):
 
     for issue in issues:
         parts = []
-        if issue.get("doc_type"):
-            parts.append(issue["doc_type"])
+        doc_type = issue.get("doc_type")
+        if doc_type:
+            parts.append(doc_type)
         if issue.get("field"):
             parts.append(issue["field"])
         parts.append(issue.get("kind", ""))
         query_text = " ".join(parts)
 
+        corpus = None
+        if doc_type in ["invoice", "bill_of_lading", "insurance_certificate"]:
+            corpus = "ucp"
+        elif doc_type in ["packing_list", "certificate_of_origin", "inspection_certificate"]:
+            corpus = "isbp"
+
         try:
-            results = query_fn(query_text, k=1, corpus=None)
+            results = query_fn(query_text, k=1, corpus=corpus)
             if results and len(results) > 0:
                 issue["citation"] = results[0].get("ref")
         except Exception:
             pass
 
     return issues
+
 
 
 # ── internal helpers ──
