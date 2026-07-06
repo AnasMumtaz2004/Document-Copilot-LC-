@@ -24,7 +24,8 @@ def extract(state):
         state["target_fields"],
         state["ocr_used"],
         config.MODEL,
-        config.GROQ_API_KEY
+        config.GROQ_API_KEY,
+        state.get("validation_errors")
     )
     return {"raw_values": result}
 

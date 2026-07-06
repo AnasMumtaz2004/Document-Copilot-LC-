@@ -1,15 +1,4 @@
-import { FileText, ListChecks, GitCompare, Hand, FileCheck } from "lucide-react";
-
-const icons = {
-  parser: FileText,
-  checker: ListChecks,
-  semantic: GitCompare,
-  hitl: Hand,
-  report: FileCheck,
-};
-
 function StepRow({ step, status, message }) {
-  const Icon = icons[step.key];
 
   return (
     <div className={`flex gap-3 items-start px-3 py-2.5 rounded-lg ${status === "running" ? "bg-blue-700" : status === "done" ? "bg-blue-700" : ""}`}>

@@ -1,0 +1,26 @@
+name: Report_Generator
+version: "1.0"
+description: >
+  Generates MT799 SWIFT discrepancy notice and summary report
+  as downloadable PDFs. Runs only after HITL approval.
+  One optional LLM call for prose polish.
+llm_calls_max: 1
+reads_from_state:
+  - run_id
+  - issues
+  - parsed_docs
+  - lc_terms
+  - schema
+  - recommendation
+  - recommendation_summary
+  - hitl_decision
+writes_to_state:
+  - mt799_text
+  - summary_text
+  - mt799_pdf
+  - summary_pdf
+schema_path: configs/lc/schema.json
+dependencies:
+  - langgraph
+  - fpdf2
+  - groq

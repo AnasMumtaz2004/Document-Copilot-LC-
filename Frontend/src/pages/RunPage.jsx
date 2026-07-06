@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { FileText, Hand, FileCheck, X, Check } from "lucide-react";
 import StepRow from "../components/StepRow";
+import { API_BASE, apiHeaders } from "../lib/api";
 
 const STEPS = [
   { key: "parser",   label: "Agent 1 — Parser",     pendingMsg: "Waiting to start",                  runningMsg: "Extracting text from documents…",      doneMsg: "Text extraction completed" },
@@ -11,12 +12,30 @@ const STEPS = [
   { key: "report",   label: "Agent 4 — Report",     pendingMsg: "Waiting for approval",              runningMsg: "Writing MT799 notice…",                 doneMsg: "Report ready" },
 ];
 
-function getStepStatus(stepKey, runStatus) {
-  const order = ["parser", "checker", "semantic", "hitl", "report"];
-  const stepIndex = order.indexOf(stepKey);
-  const currentIndex = order.indexOf(runStatus);
+const STEP_ORDER = ["parser", "checker", "semantic", "hitl", "report"];
 
-  if (runStatus === "done") return "done";
+function normalizeStatus(runStatus) {
+  if (runStatus === "parsing") return "parser";
+  return runStatus;
+}
+
+// "rejected" is ambiguous on its own: it's used both when the LC terms gate
+// blocks the run right after the checker step (no report), and when a human
+// rejects at HITL — which now still runs Agent 4, so a report exists. Use
+// hasReport to tell the two apart instead of guessing from the status alone.
+function getStepStatus(stepKey, runStatus, hasReport) {
+  const stepIndex = STEP_ORDER.indexOf(stepKey);
+
+  if (runStatus === "done" || (runStatus === "rejected" && hasReport)) {
+    return "done";
+  }
+
+  if (runStatus === "blocked" || (runStatus === "rejected" && !hasReport)) {
+    return stepIndex <= STEP_ORDER.indexOf("checker") ? "done" : "pending";
+  }
+
+  const currentIndex = STEP_ORDER.indexOf(normalizeStatus(runStatus));
+  if (currentIndex === -1) return "pending"; // unknown/error status
   if (stepIndex < currentIndex) return "done";
   if (stepIndex === currentIndex) return "running";
   return "pending";
@@ -51,16 +70,23 @@ function IssueRow({ issue }) {
   );
 }
 
+const RETRY_TARGETS = [
+  { key: "agent1", label: "Redo parsing" },
+  { key: "agent2", label: "Redo checking" },
+  { key: "agent3", label: "Redo semantic compare" },
+];
+
 function HitlPanel({ issues, runId, onDecision }) {
   const [loading, setLoading] = useState(false);
+  const [showRetry, setShowRetry] = useState(false);
 
-  async function submitDecision(decision) {
+  async function submitDecision(decision, retryFrom) {
     setLoading(true);
     try {
-      await fetch(`http://localhost:8000/runs/${runId}/decision`, {
+      await fetch(`${API_BASE}/runs/${runId}/decision`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision }),
+        headers: apiHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ decision, retry_from: retryFrom }),
       });
       onDecision(decision);
     } catch (err) {
@@ -84,34 +110,83 @@ function HitlPanel({ issues, runId, onDecision }) {
           <IssueRow key={i} issue={issue} />
         ))}
       </div>
-      <div className="flex gap-2 px-4 py-3 border-t border-slate-100">
-        <button
-          onClick={() => submitDecision("approved")}
-          disabled={loading}
-          className="flex items-center gap-1.5 bg-blue-600 text-white rounded-lg px-4 py-2 text-sm font-medium"
-        >
-          <Check size={14} />
-          Approve
-        </button>
-        <button
-          onClick={() => submitDecision("rejected")}
-          disabled={loading}
-          className="flex items-center gap-1.5 border border-slate-300 text-slate-700 rounded-lg px-4 py-2 text-sm font-medium"
-        >
-          <X size={14} />
-          Reject
-        </button>
-      </div>
+
+      {showRetry ? (
+        <div className="flex flex-wrap gap-2 px-4 py-3 border-t border-slate-100">
+          {RETRY_TARGETS.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => submitDecision("retry", t.key)}
+              disabled={loading}
+              className="border border-slate-300 text-slate-700 rounded-lg px-3 py-2 text-sm font-medium"
+            >
+              {t.label}
+            </button>
+          ))}
+          <button
+            onClick={() => setShowRetry(false)}
+            disabled={loading}
+            className="text-sm text-slate-500 px-3 py-2"
+          >
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <div className="flex gap-2 px-4 py-3 border-t border-slate-100">
+          <button
+            onClick={() => submitDecision("approved")}
+            disabled={loading}
+            className="flex items-center gap-1.5 bg-blue-600 text-white rounded-lg px-4 py-2 text-sm font-medium"
+          >
+            <Check size={14} />
+            Approve
+          </button>
+          <button
+            onClick={() => submitDecision("rejected")}
+            disabled={loading}
+            className="flex items-center gap-1.5 border border-slate-300 text-slate-700 rounded-lg px-4 py-2 text-sm font-medium"
+          >
+            <X size={14} />
+            Reject
+          </button>
+          <button
+            onClick={() => setShowRetry(true)}
+            disabled={loading}
+            className="text-sm text-slate-500 px-3 py-2"
+          >
+            Retry a stage…
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
-function ReportPanel({ report }) {
+function ReportPanel({ report, runId }) {
   return (
     <div className="border border-slate-200 rounded-xl overflow-hidden">
       <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
         <p className="text-sm font-medium text-slate-700">Final report</p>
-        <button className="text-xs text-blue-600 font-medium">Download MT799</button>
+        <div className="flex gap-3">
+          <a
+            href={`${API_BASE}/runs/${runId}/report/summary`}
+            download
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-blue-600 font-medium hover:underline"
+          >
+            Download summary
+          </a>
+          <a
+            href={`${API_BASE}/runs/${runId}/report/mt799`}
+            download
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-blue-600 font-medium hover:underline"
+          >
+            Download MT799
+          </a>
+        </div>
       </div>
       <div className="px-4 py-3">
         <pre className="text-xs text-slate-600 whitespace-pre-wrap font-mono leading-relaxed">
@@ -132,12 +207,12 @@ function RunPage() {
 
     const poll = setInterval(async () => {
       try {
-        const res = await fetch(`http://localhost:8000/runs/${runId}`);
+        const res = await fetch(`${API_BASE}/runs/${runId}`, { headers: apiHeaders() });
         const data = await res.json();
         setRunData(data);
 
-        // stop polling when fully done or blocked
-        if (data.status === "done" || data.status === "rejected" || data.status === "blocked") {
+        // stop polling once the run reaches a terminal state
+        if (data.status === "done" || data.status === "rejected" || data.status === "blocked" || data.status === "error") {
           clearInterval(poll);
         }
       } catch (err) {
@@ -151,7 +226,7 @@ function RunPage() {
   const runStatus = runData?.status || "parser";
   const issues = runData?.issues || [];
   const showHitl = runStatus === "hitl" && !hitlDone;
-  const showReport = runStatus === "done" && runData?.report;
+  const showReport = (runStatus === "done" || runStatus === "rejected") && !!runData?.report;
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
@@ -169,7 +244,7 @@ function RunPage() {
 
         <div className="flex flex-col gap-0.5">
           {STEPS.map((step, i) => {
-            const status = getStepStatus(step.key, runStatus);
+            const status = getStepStatus(step.key, runStatus, !!runData?.report);
             const message = getStepMessage(step, status, runData);
             return (
               <div key={step.key}>
@@ -199,9 +274,13 @@ function RunPage() {
               : runStatus === "done"
               ? "Run complete. Download the report below."
               : runStatus === "rejected"
-              ? "Run rejected at the checkpoint."
+              ? (runData?.report
+                  ? "Run rejected at the checkpoint. Refusal notice ready below."
+                  : "Run rejected at the checkpoint.")
               : runStatus === "blocked"
               ? "Run stopped — LC terms sheet incomplete."
+              : runStatus === "error"
+              ? "Something went wrong processing this run. Check the audit log or try uploading again."
               : "Results appear below as each agent completes."}
           </p>
         </div>
@@ -224,7 +303,12 @@ function RunPage() {
             issues={issues}
             runId={runId}
             onDecision={(d) => {
-              setHitlDone(true);
+              // Only close the panel for a final decision. A "retry" sends the
+              // run back into the pipeline, so leave it open to reappear once
+              // the run reaches "hitl" again.
+              if (d === "approved" || d === "rejected") {
+                setHitlDone(true);
+              }
               setRunData((prev) => ({ ...prev, hitl_decision: d }));
             }}
           />
@@ -246,7 +330,7 @@ function RunPage() {
           </div>
         )}
 
-        {showReport && <ReportPanel report={runData.report} />}
+        {showReport && <ReportPanel report={runData.report} runId={runId} />}
       </div>
 
     </div>

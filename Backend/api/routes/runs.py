@@ -1,13 +1,13 @@
-from fastapi import APIRouter, File, UploadFile, BackgroundTasks, HTTPException
+from fastapi import APIRouter, Depends, File, UploadFile, BackgroundTasks, HTTPException, Response
 from typing import List, Dict, Any
 import uuid
 import os
-import shutil
 import datetime
 import json
 import re
 import db
-from Agents.Orchestrator import orchestrator
+from Agents.Orchestrator import graph as orchestrator
+from api.auth import require_api_key
 
 try:
     from rag.retriever import query as rag_query
@@ -19,6 +19,32 @@ router = APIRouter()
 
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+MAX_FILE_SIZE = 20 * 1024 * 1024  # 20MB per file
+MAX_SUPPORTING_DOCS = 7
+
+
+def safe_filename(filename: str) -> str:
+    """Strip directory components and any character that isn't safe in a path
+    segment, so a crafted filename (e.g. '../../x') can't escape the run's
+    upload directory."""
+    name = os.path.basename(filename or "")
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", name)
+    return name or "file.pdf"
+
+
+async def read_validated_pdf(upload: UploadFile) -> bytes:
+    """Read an uploaded file fully, enforcing a size limit and checking the
+    PDF magic bytes so the content type can't just be spoofed client-side."""
+    content = await upload.read()
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{upload.filename} exceeds the {MAX_FILE_SIZE // (1024 * 1024)}MB size limit",
+        )
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail=f"{upload.filename} is not a valid PDF file")
+    return content
 
 
 def doc_type_from_filename(filename: str) -> str:
@@ -53,35 +79,42 @@ def doc_type_from_filename(filename: str) -> str:
 async def upload_files(
     background_tasks: BackgroundTasks,
     term_sheet: UploadFile = File(...),
-    documents: List[UploadFile] = File(...)
+    documents: List[UploadFile] = File(...),
+    _auth: None = Depends(require_api_key)
 ):
+    if len(documents) == 0:
+        raise HTTPException(status_code=400, detail="At least one supporting document is required")
+    if len(documents) > MAX_SUPPORTING_DOCS:
+        raise HTTPException(status_code=400, detail=f"At most {MAX_SUPPORTING_DOCS} supporting documents are allowed")
+
     db.create_tables()  # Ensure tables exist
-    
+
     run_id = str(uuid.uuid4())
     run_dir = os.path.join(UPLOAD_DIR, run_id)
     os.makedirs(run_dir, exist_ok=True)
-    
+
     # Save term sheet
-    term_sheet_path = os.path.join(run_dir, term_sheet.filename)
+    term_sheet_bytes = await read_validated_pdf(term_sheet)
+    term_sheet_path = os.path.join(run_dir, "term_sheet_" + safe_filename(term_sheet.filename))
     with open(term_sheet_path, "wb") as buffer:
-        shutil.copyfileobj(term_sheet.file, buffer)
-        
+        buffer.write(term_sheet_bytes)
+
     # Save supporting documents
     saved_docs = []
-    for doc in documents:
-        doc_path = os.path.join(run_dir, doc.filename)
+    for i, doc in enumerate(documents, start=1):
+        doc_bytes = await read_validated_pdf(doc)
+        doc_path = os.path.join(run_dir, f"doc_{i}_" + safe_filename(doc.filename))
         with open(doc_path, "wb") as buffer:
-            shutil.copyfileobj(doc.file, buffer)
+            buffer.write(doc_bytes)
         saved_docs.append((doc.filename, doc_path))
 
     # Seed Database
     conn = db.get_conn()
     cur = conn.cursor()
     
-    # 1. Insert Run
     cur.execute(
         "INSERT INTO lc_runs (run_id, schema_name, status, created_at) VALUES (?, ?, ?, ?)",
-        (run_id, "lc_schema.json", "parser", datetime.datetime.now(datetime.UTC).isoformat())
+        (run_id, "lc", "parser", datetime.datetime.now(datetime.UTC).isoformat())
     )
     
     # 2. Insert Term Sheet in raw_documents
@@ -104,13 +137,13 @@ async def upload_files(
     conn.close()
     
     # Start Orchestrator Graph asynchronously
-    background_tasks.add_task(orchestrator.run_graph, run_id)
+    background_tasks.add_task(orchestrator.run_pipeline, run_id)
     
     return {"run_id": run_id}
 
 
 @router.get("/runs/{run_id}")
-async def get_run_status(run_id: str):
+async def get_run_status(run_id: str, _auth: None = Depends(require_api_key)):
     run = db.get_run(run_id)
     if not run:
         raise HTTPException(status_code=404, detail="Run not found")
@@ -132,8 +165,8 @@ async def get_run_status(run_id: str):
     if run_dict.get("issues_json"):
         try:
             issues = json.loads(run_dict["issues_json"])
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"Error loading issues_json for run {run_id}: {e}")
 
     # Merge in missing values warnings if they aren't already reported
     existing_messages = {iss["message"] for iss in issues if "message" in iss}
@@ -142,7 +175,8 @@ async def get_run_status(run_id: str):
         doc_type = doc["doc_type"]
         try:
             fields = json.loads(doc["fields_json"])
-        except Exception:
+        except Exception as e:
+            print(f"Error loading fields_json for document {doc_id}: {e}")
             fields = {}
         
         for field_name, value in fields.items():
@@ -192,22 +226,11 @@ async def get_run_status(run_id: str):
             issue["citation"] = citation
 
 
-    # If the status is hitl and we want the user to have something to review:
-    # let's make sure we have at least one test issue so the HITL panel is interesting.
-    if run_dict["status"] == "hitl" and len(issues) == 0:
-         issues.append({
-             "message": "Verify the parsed Beneficiary name matches the Term Sheet exactly.",
-             "citation": "Term Sheet vs Invoice",
-             "kind": "HITL Check"
-         })
-    
-    # Load report if run is complete
+    # Load the real generated report (written by the Report_Generator agent)
+    # once the run is done.
     report = None
-    if run_dict.get("report_json"):
-        try:
-            report = json.loads(run_dict["report_json"])
-        except Exception:
-            pass
+    if run_dict.get("summary_report"):
+        report = {"content": run_dict["summary_report"]}
 
     return {
         "run_id": run_id,
@@ -220,47 +243,69 @@ async def get_run_status(run_id: str):
 
 
 @router.post("/runs/{run_id}/decision")
-async def submit_decision(run_id: str, payload: Dict[str, Any]):
+async def submit_decision(
+    run_id: str,
+    payload: Dict[str, Any],
+    background_tasks: BackgroundTasks,
+    _auth: None = Depends(require_api_key)
+):
+    run = db.get_run(run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail="Run not found")
+
+    decision = payload.get("decision")
+    if decision not in ["approved", "rejected", "retry"]:
+        raise HTTPException(status_code=400, detail="Invalid decision value")
+
+    retry_from = payload.get("retry_from")
+    if decision == "retry" and retry_from not in ["agent1", "agent2", "agent3"]:
+        raise HTTPException(status_code=400, detail="Invalid retry_from value")
+
+    # The real report (MT799 + summary, as text and PDF) is generated by the
+    # Report_Generator agent once the orchestrator resumes past this point —
+    # nothing to fabricate here.
+    db.update_run_decision_and_report(run_id, decision, None)
+
+    # Resume orchestrator pipeline in the background
+    resume_payload = {"action": decision}
+    if decision == "retry":
+        resume_payload["retry_from"] = retry_from
+    background_tasks.add_task(orchestrator.resume_pipeline, run_id, resume_payload)
+
+    return {"status": "success"}
+
+
+@router.get("/runs/{run_id}/report/mt799")
+async def download_mt799(run_id: str):
+    run = db.get_run(run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail="Run not found")
+    
+    run_dict = dict(run)
+    pdf_bytes = run_dict.get("mt799_pdf")
+    if not pdf_bytes:
+        raise HTTPException(status_code=404, detail="MT799 report PDF not found or not yet generated")
+        
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=mt799_{run_id[:8]}.pdf"}
+    )
+
+
+@router.get("/runs/{run_id}/report/summary")
+async def download_summary(run_id: str):
     run = db.get_run(run_id)
     if not run:
         raise HTTPException(status_code=404, detail="Run not found")
         
-    decision = payload.get("decision")
-    if decision not in ["approved", "rejected"]:
-        raise HTTPException(status_code=400, detail="Invalid decision value")
+    run_dict = dict(run)
+    pdf_bytes = run_dict.get("summary_pdf")
+    if not pdf_bytes:
+        raise HTTPException(status_code=404, detail="Summary report PDF not found or not yet generated")
         
-    report_dict = None
-    if decision == "approved":
-        # Generate a nice text report from the parsed documents
-        parsed_docs = db.get_parsed_documents(run_id)
-        report_content = "=========================================\n"
-        report_content += "   LETTER OF CREDIT DISCREPANCY REPORT\n"
-        report_content += "=========================================\n"
-        report_content += f"Run ID: {run_id}\n"
-        report_content += f"Generated At: {datetime.datetime.now(datetime.UTC).isoformat()}\n\n"
-        
-        report_content += "PARSED DOCUMENTS SUMMARY:\n"
-        report_content += "-----------------------------------------\n"
-        for doc in parsed_docs:
-            doc_id = doc["doc_id"]
-            doc_type = doc["doc_type"].replace("_", " ").title()
-            report_content += f"📄 {doc_id} ({doc_type}):\n"
-            try:
-                fields = json.loads(doc["fields_json"])
-                for k, v in fields.items():
-                    val_str = str(v) if v is not None else "MISSING"
-                    report_content += f"   - {k.replace('_', ' ').title()}: {val_str}\n"
-            except Exception:
-                report_content += "   - Error reading parsed fields\n"
-            report_content += "\n"
-            
-        report_content += "COMPLIANCE CHECK:\n"
-        report_content += "-----------------------------------------\n"
-        report_content += "✅ All uploaded documents matched structural schemas.\n"
-        report_content += "✅ HITL Check passed. Approved by Operator.\n\n"
-        report_content += "Status: COMPLIANT / APPROVED FOR MT799 ISSUANCE\n"
-        
-        report_dict = {"content": report_content}
-        
-    db.update_run_decision_and_report(run_id, decision, report_dict)
-    return {"status": "success"}
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=summary_{run_id[:8]}.pdf"}
+    )

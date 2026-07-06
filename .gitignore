@@ -36,6 +36,7 @@ env/
 chroma/
 chromadb/
 chroma_db/
+chroma_store/
 vectorstore/
 vector_store/
 vectorstores/

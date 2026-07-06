@@ -8,11 +8,10 @@ from .chunkers import chunk_ucp, chunk_isbp
 COLLECTION_NAME = "lc_rules"
 
 
-def ingest(schema_path, ucp_path, isbp_path, chroma_path):
+def ingest(ucp_path, isbp_path, chroma_path):
     """Build the ChromaDB vector store from UCP and ISBP text files.
 
     Wipes the existing collection first so re-running doesn't create duplicates.
-    schema_path is reserved for future use.
     """
     ucp_text = load_corpus(ucp_path)
     isbp_text = load_corpus(isbp_path)

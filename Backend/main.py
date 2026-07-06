@@ -3,7 +3,24 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 
+import os
+import sys
+
 load_dotenv()
+
+# Startup validation
+if not os.environ.get("GROQ_API_KEY"):
+    print("=====================================================================", file=sys.stderr)
+    print("WARNING: GROQ_API_KEY is not set in the environment or .env file!", file=sys.stderr)
+    print("LLM calls to Groq will fail. Please add it to your environment or .env.", file=sys.stderr)
+    print("=====================================================================", file=sys.stderr)
+
+if not os.environ.get("APP_API_KEY"):
+    print("=====================================================================", file=sys.stderr)
+    print("WARNING: APP_API_KEY is not set — the API is running with NO auth.", file=sys.stderr)
+    print("Anyone who can reach this server can upload, view, and decide runs.", file=sys.stderr)
+    print("Set APP_API_KEY in .env to require it (see .env.example).", file=sys.stderr)
+    print("=====================================================================", file=sys.stderr)
 
 from api.routes.runs import router as runs_router
 

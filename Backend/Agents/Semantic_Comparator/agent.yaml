@@ -1,0 +1,23 @@
+name: Semantic_Comparator
+version: "1.0"
+description: >
+  Resolves ambiguous field pairs via LLM semantic comparison,
+  classifies severity on all discrepancies, and generates an
+  approve/reject recommendation. 3 LLM calls max, deterministic
+  fallbacks if any call fails.
+llm_calls_max: 3
+reads_from_state:
+  - ambiguous_pairs
+  - issues
+  - schema
+writes_to_state:
+  - issues
+  - ambiguous_pairs
+  - resolved_issues
+  - recommendation
+  - recommendation_summary
+schema_path: configs/lc/schema.json
+dependencies:
+  - langgraph
+  - groq
+  - rapidfuzz

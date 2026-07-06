@@ -3,7 +3,7 @@ import os
 import json
 import datetime
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "lc_copilot.db")
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lc_copilot.db")
 
 
 def get_conn():
@@ -23,27 +23,29 @@ def create_tables():
             status TEXT,
             created_at TEXT,
             hitl_decision TEXT,
-            report_json TEXT
+            report_json TEXT,
+            issues_json TEXT,
+            ambiguous_json TEXT,
+            recommendation TEXT,
+            recommendation_summary TEXT,
+            mt799_report TEXT,
+            summary_report TEXT,
+            mt799_pdf BLOB,
+            summary_pdf BLOB
         )
     """)
 
-    # Support adding columns if the table already existed
-    try:
-        cur.execute("ALTER TABLE lc_runs ADD COLUMN hitl_decision TEXT")
-    except sqlite3.OperationalError:
-        pass
-    try:
-        cur.execute("ALTER TABLE lc_runs ADD COLUMN report_json TEXT")
-    except sqlite3.OperationalError:
-        pass
-    try:
-        cur.execute("ALTER TABLE lc_runs ADD COLUMN issues_json TEXT")
-    except sqlite3.OperationalError:
-        pass
-    try:
-        cur.execute("ALTER TABLE lc_runs ADD COLUMN ambiguous_json TEXT")
-    except sqlite3.OperationalError:
-        pass
+    # Support adding columns if the table already existed before this version
+    _add_column(cur, "lc_runs", "hitl_decision", "TEXT")
+    _add_column(cur, "lc_runs", "report_json", "TEXT")
+    _add_column(cur, "lc_runs", "issues_json", "TEXT")
+    _add_column(cur, "lc_runs", "ambiguous_json", "TEXT")
+    _add_column(cur, "lc_runs", "recommendation", "TEXT")
+    _add_column(cur, "lc_runs", "recommendation_summary", "TEXT")
+    _add_column(cur, "lc_runs", "mt799_report", "TEXT")
+    _add_column(cur, "lc_runs", "summary_report", "TEXT")
+    _add_column(cur, "lc_runs", "mt799_pdf", "BLOB")
+    _add_column(cur, "lc_runs", "summary_pdf", "BLOB")
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS raw_documents (
@@ -65,8 +67,48 @@ def create_tables():
         )
     """)
 
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS discrepancies (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            run_id TEXT,
+            doc_type TEXT,
+            field TEXT,
+            kind TEXT,
+            message TEXT,
+            citation TEXT,
+            severity TEXT
+        )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS hitl_decisions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            run_id TEXT,
+            decision TEXT,
+            decided_at TEXT
+        )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS audit_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            run_id TEXT,
+            event TEXT,
+            details TEXT,
+            timestamp TEXT
+        )
+    """)
+
     conn.commit()
     conn.close()
+
+
+def _add_column(cursor, table, column, col_type):
+    """Safely add a column to an existing table (no-op if it already exists)."""
+    try:
+        cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_type}")
+    except sqlite3.OperationalError:
+        pass
 
 
 def get_run(run_id):
@@ -102,7 +144,7 @@ def insert_parsed_document(run_id, doc_id, doc_type, fields_dict):
     fields_json = json.dumps(fields_dict)
     cur.execute(
         "INSERT INTO parsed_documents (run_id, doc_id, doc_type, fields_json, created_at) VALUES (?, ?, ?, ?, ?)",
-        (run_id, doc_id, doc_type, fields_json, datetime.datetime.utcnow().isoformat())
+        (run_id, doc_id, doc_type, fields_json, datetime.datetime.now(datetime.UTC).isoformat())
     )
     conn.commit()
     conn.close()
@@ -120,10 +162,9 @@ def update_run_decision_and_report(run_id, decision, report_dict):
     conn = get_conn()
     cur = conn.cursor()
     report_json = json.dumps(report_dict) if report_dict else None
-    status = "done" if decision == "approved" else "rejected"
     cur.execute(
-        "UPDATE lc_runs SET status = ?, hitl_decision = ?, report_json = ? WHERE run_id = ?",
-        (status, decision, report_json, run_id)
+        "UPDATE lc_runs SET hitl_decision = ?, report_json = ? WHERE run_id = ?",
+        (decision, report_json, run_id)
     )
     conn.commit()
     conn.close()
@@ -146,4 +187,3 @@ def update_run_issues_and_ambiguous(run_id, issues, ambiguous=None):
         )
     conn.commit()
     conn.close()
-

@@ -1,0 +1,24 @@
+name: Orchestrator
+version: "1.0"
+description: >
+  Main LangGraph graph. Routes between agents, handles HITL
+  pause/resume, persists state after every agent. Zero LLM calls.
+  All routing is deterministic Python.
+llm_calls: 0
+schema_path: configs/lc/schema.json
+db_path: lc_runs.db
+agents:
+  - Doc_Parser
+  - Internal_Checker
+  - Semantic_Comparator
+  - Report_Generator
+status_flow:
+  - parsing
+  - checker
+  - semantic
+  - hitl
+  - report
+  - done
+  - rejected
+  - blocked
+  - error

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FileText, Files, ListChecks, GitCompare, FileCheck, X } from "lucide-react";
 import FileDrop from "../components/FileDrop";
+import { API_BASE, apiHeaders } from "../lib/api";
 
 const steps = [
   { icon: FileText, title: "Parse", desc: "Extract fields from every document" },
@@ -39,15 +40,20 @@ function UploadPage() {
     docs.forEach((d) => form.append("documents", d));
 
     try {
-      const res = await fetch("http://localhost:8000/upload", {
+      const res = await fetch(`${API_BASE}/upload`, {
         method: "POST",
+        headers: apiHeaders(),
         body: form,
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Upload failed (${res.status})`);
+      }
       const data = await res.json();
       navigate("/run/" + data.run_id);
     } catch (err) {
       console.log(err);
-      alert("Something went wrong, try again");
+      alert(err.message || "Something went wrong, try again");
       setLoading(false);
     }
   }

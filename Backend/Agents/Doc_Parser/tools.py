@@ -81,10 +81,10 @@ def _try_ocr(file_path):
 
 # ── llm extraction ───────────────────────────────────────────────────────────
 
-def call_llm_extract(raw_text, target_fields, ocr_used, model, api_key):
+def call_llm_extract(raw_text, target_fields, ocr_used, model, api_key, validation_errors=None):
     """Make one Groq LLM call to extract target fields from the document text.
     Returns a dict of {field_name: raw_value}. Returns {} if JSON parsing fails."""
-    prompt = build_extraction_prompt(raw_text, target_fields, ocr_used)
+    prompt = build_extraction_prompt(raw_text, target_fields, ocr_used, validation_errors)
 
     client = Groq(api_key=api_key)
     resp = client.chat.completions.create(

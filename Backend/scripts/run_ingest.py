@@ -12,7 +12,6 @@ from rag.ingest import ingest
 # Absolute paths so ingest writes to the exact same store retriever.py reads
 # from, regardless of the current working directory.
 ingest(
-    schema_path=os.path.join(BACKEND_DIR, "Config/lc_schema.json"),
     ucp_path=os.path.join(BACKEND_DIR, "rag/corpora/ucp600.txt"),
     isbp_path=os.path.join(BACKEND_DIR, "rag/corpora/isbp821.txt"),
     chroma_path=os.path.join(BACKEND_DIR, "chroma_store"),

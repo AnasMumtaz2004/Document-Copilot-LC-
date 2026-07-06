@@ -1,4 +1,4 @@
-def build_extraction_prompt(raw_text: str, target_fields: list, ocr_used: bool) -> str:
+def build_extraction_prompt(raw_text: str, target_fields: list, ocr_used: bool, validation_errors: list = None) -> str:
     fields_desc = []
     for f in target_fields:
         required_str = " (required)" if f.get("required") else ""
@@ -22,6 +22,16 @@ def build_extraction_prompt(raw_text: str, target_fields: list, ocr_used: bool) 
             "\nNote: this text was extracted via OCR and may contain character "
             "recognition errors, garbled numbers, or spacing issues. Do your "
             "best to interpret the intended values.\n"
+        )
+
+    if validation_errors:
+        errors_text = "\n".join(f"- {e}" for e in validation_errors)
+        prompt += (
+            "\nThe previous extraction attempt failed validation with these "
+            "problems:\n" + errors_text + "\n"
+            "Look again at the document text and fix these specific fields. "
+            "If a value is genuinely absent from the text, use null rather "
+            "than guessing.\n"
         )
 
     prompt += "\nDocument Text:\n" + raw_text
