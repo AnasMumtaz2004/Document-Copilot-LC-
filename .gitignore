@@ -27,8 +27,14 @@ env/
 # Databases
 # ==========================
 *.db
+*.db-shm
+*.db-wal
+*.db-journal
 *.sqlite
 *.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite-journal
 
 # ==========================
 # ChromaDB / Vector Stores
