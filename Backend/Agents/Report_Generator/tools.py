@@ -42,7 +42,7 @@ def build_mt799_text(lc_terms, issues, run_id):
     """Build the MT799 SWIFT notice as plain text."""
     lines = []
     lines.append("MT799 DISCREPANCY NOTICE")
-    lines.append("═" * 40)
+    lines.append("=" * 40)
     lines.append(f"Reference: {run_id[:8]}")
     lines.append(f"Date: {date.today().isoformat()}")
     lines.append("")
@@ -77,19 +77,26 @@ def build_mt799_text(lc_terms, issues, run_id):
     return "\n".join(lines)
 
 
-def build_summary_text(lc_terms, parsed_docs, issues, run_id, recommendation,
-                        recommendation_summary, hitl_decision):
+def build_summary_text(
+    lc_terms,
+    parsed_docs,
+    issues,
+    run_id,
+    recommendation,
+    recommendation_summary,
+    hitl_decision
+):
     """Build the summary report as plain text."""
     lines = []
-    lines.append("DOCUMENT COPILOT — RUN REPORT")
-    lines.append("═" * 40)
+    lines.append("DOCUMENT COPILOT - RUN REPORT")
+    lines.append("=" * 40)
     lines.append(f"Run ID: {run_id}")
     lines.append(f"Date: {date.today().isoformat()}")
     lines.append(f"Documents checked: {len(parsed_docs)}")
     lines.append("")
 
     lines.append("LC TERMS SUMMARY")
-    lines.append("─" * 40)
+    lines.append("-" * 40)
     lines.append(f"LC Number: {lc_terms.get('lc_number', 'N/A')}")
     lines.append(f"Amount: {lc_terms.get('currency', '')} {lc_terms.get('amount', 'N/A')}")
     lines.append(f"Expiry: {lc_terms.get('expiry_date', 'N/A')}")
@@ -107,7 +114,10 @@ def build_summary_text(lc_terms, parsed_docs, issues, run_id, recommendation,
     lines.append("")
 
     for issue in sort_issues_by_severity(issues):
-        lines.append(f"[{issue.get('severity', 'major')}] {issue.get('doc_type', 'unknown')} — {issue.get('field') or 'N/A'}")
+        lines.append(
+            f"[{issue.get('severity', 'major')}] "
+            f"{issue.get('doc_type', 'unknown')} - {issue.get('field') or 'N/A'}"
+        )
         lines.append(f"  {issue.get('message', '')}")
         lines.append(f"  Citation: {issue.get('citation') or 'N/A'}")
         lines.append("")
@@ -161,7 +171,23 @@ def call_polish(mt799_text, model, api_key):
 # ── PDF generation ──
 
 def _pdf_safe(text):
-    """Replace characters the core PDF fonts can't encode."""
+    """Replace characters the core PDF fonts cannot encode."""
+    replacements = {
+        "—": "-",
+        "–": "-",
+        "═": "=",
+        "─": "-",
+        "“": '"',
+        "”": '"',
+        "‘": "'",
+        "’": "'",
+        "•": "-",
+    }
+
+    text = str(text)
+    for old, new in replacements.items():
+        text = text.replace(old, new)
+
     return text.encode("latin-1", "replace").decode("latin-1")
 
 
@@ -172,36 +198,63 @@ def text_to_pdf(text, title):
     pdf.add_page()
 
     pdf.set_font("Helvetica", "B", 16)
-    pdf.cell(0, 10, _pdf_safe(title), new_x=XPos.LMARGIN, new_y=YPos.NEXT, align="C")
+    pdf.cell(
+        0,
+        10,
+        _pdf_safe(title),
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+        align="C"
+    )
 
     pdf.set_font("Helvetica", "", 9)
-    pdf.cell(0, 6, f"Generated: {date.today().isoformat()}", new_x=XPos.LMARGIN, new_y=YPos.NEXT, align="R")
+    pdf.cell(
+        0,
+        6,
+        f"Generated: {date.today().isoformat()}",
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+        align="R"
+    )
 
     pdf.line(10, pdf.get_y(), 200, pdf.get_y())
     pdf.ln(6)
 
     for line in text.split("\n"):
         stripped = line.strip()
-        if stripped.startswith("═") or stripped.startswith("─"):
+
+        if stripped.startswith("=") or stripped.startswith("-"):
             continue
+
         if stripped == "":
-            # multi_cell on an empty string leaves the cursor stuck at the right margin
             pdf.ln(5)
             continue
-        if stripped.startswith("CRITICAL:") or stripped.startswith("MAJOR:") or stripped.startswith("MINOR:"):
+
+        if (
+            stripped.startswith("CRITICAL:")
+            or stripped.startswith("MAJOR:")
+            or stripped.startswith("MINOR:")
+        ):
             pdf.set_font("Helvetica", "B", 11)
         else:
             pdf.set_font("Courier", "", 9)
-        pdf.multi_cell(0, 5, _pdf_safe(line), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+
+        pdf.multi_cell(
+            0,
+            5,
+            _pdf_safe(line),
+            new_x=XPos.LMARGIN,
+            new_y=YPos.NEXT
+        )
 
     return pdf.output()
 
 
 def save_reports_to_db(run_id, mt799_text, summary_text, mt799_pdf, summary_pdf, db_path):
-    """Save both reports (text + PDF bytes) to the lc_runs table.
+    """Save both reports text and PDF bytes to the lc_runs table.
 
-    Doesn't touch status — the orchestrator sets the final status (done or
-    rejected) based on the HITL decision after this returns.
+    Does not touch status. The orchestrator sets the final status based on
+    the HITL decision after this returns.
     """
     conn = sqlite3.connect(db_path)
     cursor = conn.cursor()
